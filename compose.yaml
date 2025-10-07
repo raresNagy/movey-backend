@@ -1,14 +1,36 @@
 services:
-  # backend:
-  #   build: .
-  #   ports:
-  #     - "8080:8080"
-  #
+  backend:
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on:
+      - db
+    environment:
+      # Backend will connect to the DB service using this URL. You can override
+      # POSTGRES_* values in a .env file or environment when running compose.
+      DATABASE_URL: "postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-movey}?sslmode=disable"
+
   db:
-    image: postgres
+    image: postgres:15
     restart: always
     shm_size: 128mb
     environment:
-      POSTGRES_PASSWORD: $(POSTGRES_PASSWORD)
+      # Use ${VAR} interpolation; provide sensible defaults so compose doesn't
+      # fail if you haven't exported env vars. Put overrides in a project .env.
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-movey}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      # Initialize schema on first run (only applied when the data dir is empty)
+      - ./db/init/:/docker-entrypoint-initdb.d/:ro
     ports:
       - "5432:5432"
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - "8081:8080"
+
+volumes:
+  db_data:

@@ -42,26 +42,33 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
-  name, email, password
+  name, email, salt,password
 ) VALUES (
-$1, $2, $3
+$1, $2, $3, $4
 )
-RETURNING id, name, email, password, created_at
+RETURNING id, name, email, salt, password, created_at
 `
 
 type CreateUserParams struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
+	Salt     string `json:"salt"`
 	Password string `json:"password"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Name, arg.Email, arg.Password)
+	row := q.db.QueryRow(ctx, createUser,
+		arg.Name,
+		arg.Email,
+		arg.Salt,
+		arg.Password,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Email,
+		&i.Salt,
 		&i.Password,
 		&i.CreatedAt,
 	)
@@ -101,7 +108,7 @@ func (q *Queries) GetEvents(ctx context.Context) ([]Event, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, email, password, created_at FROM users
+SELECT id, name, email, salt, password, created_at FROM users
 WHERE id = $1 LIMIT 1
 `
 
@@ -112,8 +119,41 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.ID,
 		&i.Name,
 		&i.Email,
+		&i.Salt,
 		&i.Password,
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const getUsers = `-- name: GetUsers :many
+SELECT id, name, email, salt, password, created_at FROM users
+ORDER BY id
+`
+
+func (q *Queries) GetUsers(ctx context.Context) ([]User, error) {
+	rows, err := q.db.Query(ctx, getUsers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []User
+	for rows.Next() {
+		var i User
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Email,
+			&i.Salt,
+			&i.Password,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

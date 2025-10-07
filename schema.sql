@@ -1,6 +1,3 @@
--- WARNING: This schema is for context only and is not meant to be run.
--- Table order and constraints may not be valid for execution.
-
 CREATE TABLE public.event_atendees (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   antendee_id bigint NOT NULL,
@@ -11,7 +8,7 @@ CREATE TABLE public.event_atendees (
   CONSTRAINT event_atendees_event_id_fkey FOREIGN KEY (event_id) REFERENCES public.events(id)
 );
 CREATE TABLE public.events (
-  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
+  id bigint GENERATE ALWAYS AS IDENTITY NOT NULL UNIQUE,
   name character varying NOT NULL,
   description text DEFAULT ''::text,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
@@ -24,6 +21,7 @@ CREATE TABLE public.users (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
   name character varying NOT NULL,
   email character varying NOT NULL UNIQUE,
+  salt character varying NOT NULL,
   password character varying NOT NULL,
   created_at timestamp without time zone DEFAULT now(),
   CONSTRAINT users_pkey PRIMARY KEY (id)

@@ -28,6 +28,7 @@ type User struct {
 	ID        int64            `json:"id"`
 	Name      string           `json:"name"`
 	Email     string           `json:"email"`
+	Salt      string           `json:"salt"`
 	Password  string           `json:"password"`
 	CreatedAt pgtype.Timestamp `json:"created_at"`
 }
