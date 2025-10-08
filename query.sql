@@ -1,8 +1,8 @@
 -- name: CreateUser :one
 INSERT INTO users (
-  name, email, salt,password
+  name, email, password
 ) VALUES (
-$1, $2, $3, $4
+$1, $2, $3
 )
 RETURNING *;
 
@@ -16,6 +16,10 @@ RETURNING *;
 
 -- name: GetUser :one
 SELECT * FROM users
+WHERE id = $1 LIMIT 1;
+
+-- name: GetEvent :one
+SELECT * FROM events
 WHERE id = $1 LIMIT 1;
 
 -- name: GetUsers :many

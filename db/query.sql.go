@@ -42,35 +42,47 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
-  name, email, salt,password
+  name, email, password
 ) VALUES (
-$1, $2, $3, $4
+$1, $2, $3
 )
-RETURNING id, name, email, salt, password, created_at
+RETURNING id, name, email, password, created_at
 `
 
 type CreateUserParams struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
-	Salt     string `json:"salt"`
 	Password string `json:"password"`
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser,
-		arg.Name,
-		arg.Email,
-		arg.Salt,
-		arg.Password,
-	)
+	row := q.db.QueryRow(ctx, createUser, arg.Name, arg.Email, arg.Password)
 	var i User
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Email,
-		&i.Salt,
 		&i.Password,
 		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getEvent = `-- name: GetEvent :one
+SELECT id, name, description, created_at, start_date, creator_id FROM events
+WHERE id = $1 LIMIT 1
+`
+
+func (q *Queries) GetEvent(ctx context.Context, id int64) (Event, error) {
+	row := q.db.QueryRow(ctx, getEvent, id)
+	var i Event
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.CreatedAt,
+		&i.StartDate,
+		&i.CreatorID,
 	)
 	return i, err
 }
@@ -108,7 +120,7 @@ func (q *Queries) GetEvents(ctx context.Context) ([]Event, error) {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, name, email, salt, password, created_at FROM users
+SELECT id, name, email, password, created_at FROM users
 WHERE id = $1 LIMIT 1
 `
 
@@ -119,7 +131,6 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 		&i.ID,
 		&i.Name,
 		&i.Email,
-		&i.Salt,
 		&i.Password,
 		&i.CreatedAt,
 	)
@@ -127,7 +138,7 @@ func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
 }
 
 const getUsers = `-- name: GetUsers :many
-SELECT id, name, email, salt, password, created_at FROM users
+SELECT id, name, email, password, created_at FROM users
 ORDER BY id
 `
 
@@ -144,7 +155,6 @@ func (q *Queries) GetUsers(ctx context.Context) ([]User, error) {
 			&i.ID,
 			&i.Name,
 			&i.Email,
-			&i.Salt,
 			&i.Password,
 			&i.CreatedAt,
 		); err != nil {

@@ -6,8 +6,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/raresNagy/movey-backend/auth"
 	"github.com/raresNagy/movey-backend/db"
 )
@@ -30,7 +32,9 @@ func main() {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("POST /new-user", handleNewUser)
+	mux.HandleFunc("POST /new-event", handleNewEvent)
 	mux.HandleFunc("GET /users", getUsers)
+	mux.HandleFunc("GET /events", getEvents)
 
 	log.Println("listening on :8080")
 	if err := http.ListenAndServe(":8080", mux); err != nil {
@@ -39,8 +43,7 @@ func main() {
 }
 
 func getUsers(w http.ResponseWriter, r *http.Request) {
-
-	if r.Method	!= http.MethodGet {
+	if r.Method != http.MethodGet {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -91,7 +94,6 @@ func handleNewUser(w http.ResponseWriter, r *http.Request) {
 	params := db.CreateUserParams{
 		Name:     userReq.Name,
 		Email:    userReq.Email,
-		Salt:     "", // We can remove this from the schema since Argon2ID includes salt
 		Password: hashedPassword,
 	}
 
@@ -118,4 +120,77 @@ func handleNewUser(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewEncoder(w).Encode(response); err != nil {
 		log.Printf("failed to encode response for /new-user: %v", err)
 	}
+}
+
+func handleNewEvent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var eventReq struct {
+		Name        string `json:"name"`
+		Description string `json:"description"`
+		StartDate   string `json:"start_date"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&eventReq); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		log.Printf("failed to decode /new-event request: %v", err)
+		return
+	}
+	log.Printf("New event added with the following name: %v", eventReq.Name)
+
+	if eventReq.Name == "" || eventReq.StartDate == "" {
+		http.Error(w, "name and start date are required", http.StatusBadRequest)
+		return
+	}
+
+	params := db.CreateEventParams{
+		Name:        eventReq.Name,
+		Description: pgtype.Text{String: eventReq.Description, Valid: eventReq.Description != ""},
+		StartDate:   pgtype.Date{Time: parseDate(eventReq.StartDate), Valid: true},
+	}
+
+	event, err := queries.CreateEvent(r.Context(), params)
+	if err != nil {
+		http.Error(w, "failed to create event", http.StatusInternalServerError)
+		log.Printf("CreateEvent error: %v", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	if err := json.NewEncoder(w).Encode(event); err != nil {
+		log.Printf("failed to encode response for /new-event: %v", err)
+	}
+}
+
+func getEvents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	events, err := queries.GetEvents(r.Context())
+	if err != nil {
+		http.Error(w, "failed to get events", http.StatusInternalServerError)
+		log.Printf("failed to get events: %v", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	if err := json.NewEncoder(w).Encode(events); err != nil {
+		log.Printf("failed to encode response for /events: %v", err)
+	}
+}
+
+// parseDate parses a date string in YYYY-MM-DD format
+func parseDate(dateStr string) time.Time {
+	parsed, err := time.Parse("2006-01-02", dateStr)
+	if err != nil {
+		log.Printf("failed to parse date %s: %v", dateStr, err)
+		return time.Time{}
+	}
+	return parsed
 }
