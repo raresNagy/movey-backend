@@ -29,3 +29,11 @@ ORDER BY id;
 -- name: GetEvents :many
 SELECT * FROM events
 ORDER BY start_date;
+
+-- name: JoinEvent :one
+INSERT INTO event_atendees (
+  antendee_id, event_id
+) VALUES (
+$1, $2
+)
+RETURNING *;

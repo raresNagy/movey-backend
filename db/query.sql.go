@@ -167,3 +167,29 @@ func (q *Queries) GetUsers(ctx context.Context) ([]User, error) {
 	}
 	return items, nil
 }
+
+const joinEvent = `-- name: JoinEvent :one
+INSERT INTO event_atendees (
+  antendee_id, event_id
+) VALUES (
+$1, $2
+)
+RETURNING id, antendee_id, event_id, joined_at
+`
+
+type JoinEventParams struct {
+	AntendeeID int64 `json:"antendee_id"`
+	EventID    int64 `json:"event_id"`
+}
+
+func (q *Queries) JoinEvent(ctx context.Context, arg JoinEventParams) (EventAtendee, error) {
+	row := q.db.QueryRow(ctx, joinEvent, arg.AntendeeID, arg.EventID)
+	var i EventAtendee
+	err := row.Scan(
+		&i.ID,
+		&i.AntendeeID,
+		&i.EventID,
+		&i.JoinedAt,
+	)
+	return i, err
+}

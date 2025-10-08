@@ -33,6 +33,7 @@ func main() {
 
 	mux.HandleFunc("POST /new-user", handleNewUser)
 	mux.HandleFunc("POST /new-event", handleNewEvent)
+	mux.HandleFunc("POST /join-event", handleJoinEvent)
 	mux.HandleFunc("GET /users", getUsers)
 	mux.HandleFunc("GET /events", getEvents)
 
@@ -182,6 +183,47 @@ func getEvents(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	if err := json.NewEncoder(w).Encode(events); err != nil {
 		log.Printf("failed to encode response for /events: %v", err)
+	}
+}
+
+func handleJoinEvent(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var joinReq struct {
+		UserID  int64 `json:"user_id"`
+		EventID int64 `json:"event_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&joinReq); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		log.Printf("failed to decode /join-event request: %v", err)
+		return
+	}
+	log.Printf("User %d joining event %d", joinReq.UserID, joinReq.EventID)
+
+	if joinReq.UserID == 0 || joinReq.EventID == 0 {
+		http.Error(w, "user_id and event_id are required", http.StatusBadRequest)
+		return
+	}
+
+	params := db.JoinEventParams{
+		AntendeeID: joinReq.UserID,
+		EventID:    joinReq.EventID,
+	}
+
+	attendance, err := queries.JoinEvent(r.Context(), params)
+	if err != nil {
+		http.Error(w, "failed to join event", http.StatusInternalServerError)
+		log.Printf("JoinEvent error: %v", err)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	if err := json.NewEncoder(w).Encode(attendance); err != nil {
+		log.Printf("failed to encode response for /join-event: %v", err)
 	}
 }
 
