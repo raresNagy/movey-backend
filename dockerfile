@@ -7,7 +7,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN go build -v -o /usr/local/bin/app .
+RUN go build -v -o /usr/local/bin/app ./cmd/server/
 
 # Expose the port the app listens on (for documentation; mapping is done in compose)
 EXPOSE 8080
