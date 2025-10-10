@@ -18,10 +18,14 @@ templ Base(title string) {
 						hx-get="/login"
 						hx-target="main"
 					>Login</li>
-					<li>Register </li>
+					<li
+						hx-get="signup"
+					>Register </li>
 				</ul>
 			</nav>
-			{ children... }
+			<main>
+				{ children... }
+			</main>
 		</body>
 	</html>
 }

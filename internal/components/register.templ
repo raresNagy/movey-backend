@@ -1,6 +1,22 @@
 package components
 
 templ register() {
-	@Base("Register") {
-	}
+	<form action="/new-user">
+		<label>
+			Username
+		</label>
+		<input type="text"/>
+		<label>
+			Email
+		</label>
+		<input type="email"/>
+		<label>
+			Password
+		</label>
+		<input type="password"/>
+		<label>
+			...again
+		</label>
+		<input type="password"/>
+	</form>
 }
