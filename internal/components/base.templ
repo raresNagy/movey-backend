@@ -20,10 +20,12 @@ templ Base(title string) {
 					>Login</li>
 					<li
 						hx-get="signup"
+						hx-target="#main"
+						hx-swap="innerHTML"
 					>Register </li>
 				</ul>
 			</nav>
-			<main>
+			<main id="main">
 				{ children... }
 			</main>
 		</body>

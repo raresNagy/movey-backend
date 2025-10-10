@@ -25,10 +25,11 @@ func New(q *db.Queries) *Handlers {
 // RegisterRoutes registers all routes onto the provided ServeMux.
 func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
 
-	mux.HandleFunc("/", h.handleIndex)
-
 	fs := http.FileServer(http.Dir("static"))
 	mux.Handle("/static/", http.StripPrefix("/static/", fs))
+
+	mux.HandleFunc("/", h.handleIndex)
+	mux.HandleFunc("/signup", h.handleSignup)
 
 	mux.HandleFunc("/new-user", h.handleNewUser)
 	mux.HandleFunc("/new-event", h.handleNewEvent)
@@ -40,7 +41,11 @@ func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
 func (h *Handlers) handleIndex(w http.ResponseWriter, r *http.Request) {
 	component := components.Home()
 	component.Render(r.Context(), w)
+}
 
+func (h *Handlers) handleSignup(w http.ResponseWriter, r *http.Request) {
+	component := components.Signup()
+	component.Render(r.Context(), w)
 }
 
 func (h *Handlers) getUsers(w http.ResponseWriter, r *http.Request) {
