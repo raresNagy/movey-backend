@@ -27,6 +27,9 @@ go.work.sum
 # templ generated file
 *_templ.go
 
+# tmp files
+tmp/
+
 # env file
 .env
 
