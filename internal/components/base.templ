@@ -14,15 +14,10 @@ templ Base(title string) {
 			<nav>
 				Movey
 				<ul>
-					<li
-						hx-get="/login"
-						hx-target="main"
-					>Login</li>
-					<li
-						hx-get="signup"
-						hx-target="#main"
-						hx-swap="innerHTML"
-					>Register </li>
+					<li>Login</li>
+					<a href="/signup">
+						<li>Register </li>
+					</a>
 				</ul>
 			</nav>
 			<main id="main">
