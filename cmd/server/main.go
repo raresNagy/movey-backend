@@ -38,4 +38,5 @@ func main() {
 		log.Fatalf("server error: %v", err)
 	}
 }
+
 // handler implementations moved to internal/handlers package
