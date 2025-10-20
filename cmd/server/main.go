@@ -33,8 +33,10 @@ func main() {
 	h := handlers.New(queries)
 	h.RegisterRoutes(mux)
 
-	log.Println("listening on :8080")
-	if err := http.ListenAndServe(":8080", mux); err != nil {
+	port := os.Getenv("PORT")
+
+	log.Println("listening on " + port)
+	if err := http.ListenAndServe(":"+port, mux); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
