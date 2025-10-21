@@ -30,16 +30,63 @@ func (h *Handlers) RegisterRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("/", h.handleIndex)
 	mux.HandleFunc("/signup", h.handleSignup)
+	mux.HandleFunc("/login", h.handleLogin)
 
-	mux.HandleFunc("/new-user", h.handleNewUser)
-	mux.HandleFunc("/new-event", h.handleNewEvent)
-	mux.HandleFunc("/join-event", h.handleJoinEvent)
-	mux.HandleFunc("/users", h.getUsers)
-	mux.HandleFunc("/events", h.getEvents)
+	mux.HandleFunc("/api/new-user", h.handleNewUser)
+	mux.HandleFunc("/api/new-event", h.handleNewEvent)
+	mux.HandleFunc("/api/join-event", h.handleJoinEvent)
+	mux.HandleFunc("/api/jsers", h.getUsers)
+	mux.HandleFunc("/api/events", h.getEvents)
+	mux.HandleFunc("/api/check-login", h.checkLogin)
+}
+
+func (h *Handlers) checkLogin(w http.ResponseWriter, r *http.Request) {
+	var loginReq struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&loginReq); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		log.Printf("failed to decode /api/check-login request: %v", err)
+		return
+	}
+
+	hash, err := h.Queries.GetPassword(r.Context(), loginReq.Email)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		log.Printf("user with email %v does not exit in db", loginReq.Email)
+		return
+	}
+
+	match, err := auth.ComparePassword(hash, loginReq.Password)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		log.Printf("Error checking password")
+		return
+	}
+
+	if !match {
+		http.Error(w, err.Error(), http.StatusUnauthorized)
+		log.Println("Passwords don't match")
+		return
+	}
+
+	log.Println("Passwords match")
+
 }
 
 func (h *Handlers) handleIndex(w http.ResponseWriter, r *http.Request) {
 	component := components.Home()
+	component.Render(r.Context(), w)
+}
+
+func (h *Handlers) handleLogin(w http.ResponseWriter, r *http.Request) {
+	component := components.Login()
 	component.Render(r.Context(), w)
 }
 
@@ -144,7 +191,6 @@ func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
 		log.Printf("failed to decode /new-event request: %v", err)
 		return
 	}
-	log.Printf("New event added with the following name: %v", eventReq.Name)
 
 	if eventReq.Name == "" || eventReq.StartDate == "" {
 		http.Error(w, "name and start date are required", http.StatusBadRequest)
@@ -163,6 +209,7 @@ func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
 		log.Printf("CreateEvent error: %v", err)
 		return
 	}
+	log.Printf("New event added with the following name: %v", eventReq.Name)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)

@@ -119,6 +119,18 @@ func (q *Queries) GetEvents(ctx context.Context) ([]Event, error) {
 	return items, nil
 }
 
+const getPassword = `-- name: GetPassword :one
+SELECT password FROM users
+WHERE email = $1 LIMIT 1
+`
+
+func (q *Queries) GetPassword(ctx context.Context, email string) (string, error) {
+	row := q.db.QueryRow(ctx, getPassword, email)
+	var password string
+	err := row.Scan(&password)
+	return password, err
+}
+
 const getUser = `-- name: GetUser :one
 SELECT id, name, email, password, created_at FROM users
 WHERE id = $1 LIMIT 1

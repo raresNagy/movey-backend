@@ -60,16 +60,19 @@ func ComparePassword(encodedHash, password string) (bool, error) {
 	var memory uint32
 	var time uint32
 	var parallelism uint8
-	paramParts := strings.Split(parts[3], ",")
-	for _, kv := range paramParts {
-		if strings.HasPrefix(kv, "m=") {
-			v, _ := strconv.ParseUint(strings.TrimPrefix(kv, "m="), 10, 32)
+	for kv := range strings.SplitSeq(parts[3], ",") {
+		if vStr, ok := strings.CutPrefix(kv, "m="); ok {
+			v, _ := strconv.ParseUint(vStr, 10, 32)
 			memory = uint32(v)
-		} else if strings.HasPrefix(kv, "t=") {
-			v, _ := strconv.ParseUint(strings.TrimPrefix(kv, "t="), 10, 32)
+			continue
+		}
+		if vStr, ok := strings.CutPrefix(kv, "t="); ok {
+			v, _ := strconv.ParseUint(vStr, 10, 32)
 			time = uint32(v)
-		} else if strings.HasPrefix(kv, "p=") {
-			v, _ := strconv.ParseUint(strings.TrimPrefix(kv, "p="), 10, 8)
+			continue
+		}
+		if vStr, ok := strings.CutPrefix(kv, "p="); ok {
+			v, _ := strconv.ParseUint(vStr, 10, 8)
 			parallelism = uint8(v)
 		}
 	}

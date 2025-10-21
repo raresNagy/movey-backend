@@ -1,0 +1,22 @@
+package components
+
+templ Login() {
+	@Base("Sign Up") {
+		<form action="/new-user">
+			<h1>Log in!</h1>
+			<div class="entry">
+				<label for="email">
+					E-mail
+				</label>
+				<input type="email" name="email" id="email" required/>
+			</div>
+			<div class="entry">
+				<label for="password">
+					Password
+				</label>
+				<input type="password" name="password" id="password" required minlength="8"/>
+			</div>
+			<input class="confirm" type="submit" value="Confirm"/>
+		</form>
+	}
+}
