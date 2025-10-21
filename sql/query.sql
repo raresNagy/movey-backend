@@ -30,6 +30,10 @@ ORDER BY id;
 SELECT * FROM events
 ORDER BY start_date;
 
+-- name: GetPassword :one
+SELECT password FROM users
+WHERE email = $1 LIMIT 1;
+
 -- name: JoinEvent :one
 INSERT INTO event_atendees (
   antendee_id, event_id
