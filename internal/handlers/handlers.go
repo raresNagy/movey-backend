@@ -71,7 +71,7 @@ func (h *Handlers) checkLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !match {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
+		http.Error(w, "Wrong Password", http.StatusUnauthorized)
 		log.Println("Passwords don't match")
 		return
 	}
