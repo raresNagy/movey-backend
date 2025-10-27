@@ -22,11 +22,15 @@ WHERE id = $1 LIMIT 1;
 SELECT * FROM users
 WHERE name = $1 LIMIT 1;
 
+-- name: GetUserByEmail :one
+SELECT * FROM users
+WHERE email = $1 LIMIT 1;
+
 -- name: GetEvent :one
 SELECT * FROM events
 WHERE id = $1 LIMIT 1;
 
--- name: CreateSession :execresult
+-- name: CreateSession :one
 INSERT INTO sessions (
   user_id,
   token,
@@ -41,6 +45,10 @@ SELECT * FROM sessions
 WHERE user_id = $1
 ORDER BY created_at DESC;
 
+-- name: GetSessionByToken :one
+SELECT * FROM sessions
+WHERE token = $1 LIMIT 1;
+
 -- name: GetUserBySessionToken :one
 SELECT u.* FROM users u
 JOIN sessions s ON s.user_id = u.id
@@ -54,10 +62,6 @@ ORDER BY id;
 -- name: GetEvents :many
 SELECT * FROM events
 ORDER BY start_date;
-
--- name: GetPassword :one
-SELECT password FROM users
-WHERE email = $1 LIMIT 1;
 
 -- name: JoinEvent :one
 INSERT INTO event_atendees (

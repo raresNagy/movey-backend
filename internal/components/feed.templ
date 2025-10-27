@@ -1,0 +1,13 @@
+package components
+
+import "github.com/raresNagy/movey/internal/data/db"
+
+templ Feed(events []db.Event) {
+@Base("Movey - feed") {
+<div class="feed">
+	for _, e := range events {
+	@EventCard(e)
+	}
+</div>
+}
+}

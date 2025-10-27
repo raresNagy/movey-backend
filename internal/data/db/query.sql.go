@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -42,7 +41,7 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 	return i, err
 }
 
-const createSession = `-- name: CreateSession :execresult
+const createSession = `-- name: CreateSession :one
 INSERT INTO sessions (
   user_id,
   token,
@@ -59,8 +58,17 @@ type CreateSessionParams struct {
 	ExpiresAt time.Time `json:"expires_at"`
 }
 
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (pgconn.CommandTag, error) {
-	return q.db.Exec(ctx, createSession, arg.UserID, arg.Token, arg.ExpiresAt)
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
+	row := q.db.QueryRow(ctx, createSession, arg.UserID, arg.Token, arg.ExpiresAt)
+	var i Session
+	err := row.Scan(
+		&i.ID,
+		&i.Token,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
 }
 
 const createUser = `-- name: CreateUser :one
@@ -142,16 +150,22 @@ func (q *Queries) GetEvents(ctx context.Context) ([]Event, error) {
 	return items, nil
 }
 
-const getPassword = `-- name: GetPassword :one
-SELECT password FROM users
-WHERE email = $1 LIMIT 1
+const getSessionByToken = `-- name: GetSessionByToken :one
+SELECT id, token, user_id, created_at, expires_at FROM sessions
+WHERE token = $1 LIMIT 1
 `
 
-func (q *Queries) GetPassword(ctx context.Context, email string) (string, error) {
-	row := q.db.QueryRow(ctx, getPassword, email)
-	var password string
-	err := row.Scan(&password)
-	return password, err
+func (q *Queries) GetSessionByToken(ctx context.Context, token string) (Session, error) {
+	row := q.db.QueryRow(ctx, getSessionByToken, token)
+	var i Session
+	err := row.Scan(
+		&i.ID,
+		&i.Token,
+		&i.UserID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+	)
+	return i, err
 }
 
 const getSessionsForUser = `-- name: GetSessionsForUser :many
@@ -184,6 +198,24 @@ func (q *Queries) GetSessionsForUser(ctx context.Context, userID int64) ([]Sessi
 		return nil, err
 	}
 	return items, nil
+}
+
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, name, email, password, created_at FROM users
+WHERE email = $1 LIMIT 1
+`
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Password,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getUserById = `-- name: GetUserById :one

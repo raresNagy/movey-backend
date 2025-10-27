@@ -1,0 +1,15 @@
+package components
+
+import "github.com/raresNagy/movey/internal/data/db"
+
+templ EventCard(event db.Event) {
+<div class="card">
+	<div class="title-bar">
+		<span class="title">{ event.Name } </span>
+	</div>
+	<div class="content">
+		{ event.Description.String }
+	</div>
+	<button>Read more... </button>
+</div>
+}
