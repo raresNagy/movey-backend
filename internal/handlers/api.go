@@ -238,13 +238,17 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	log.Printf("handleJoinEventFromCard called: %s", r.URL.Path)
+
 	// Get user ID from session
 	userID, err := h.Session.ValidateSession(r)
 	if err != nil {
+		log.Printf("Session validation failed: %v", err)
 		w.WriteHeader(http.StatusUnauthorized)
 		w.Write([]byte(`<button class="joined-btn" disabled>Login Required</button>`))
 		return
 	}
+	log.Printf("User ID from session: %d", userID)
 
 	// Extract event ID from URL path
 	eventIDStr := r.URL.Path[len("/api/events/"):]
@@ -252,11 +256,15 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 		eventIDStr = eventIDStr[:idx]
 	}
 	
+	log.Printf("Extracted event ID string: '%s'", eventIDStr)
+	
 	var eventID int64
 	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
+		log.Printf("Failed to parse event ID: %v", err)
 		http.Error(w, "invalid event ID", http.StatusBadRequest)
 		return
 	}
+	log.Printf("Parsed event ID: %d", eventID)
 
 	// Check if user already joined
 	isAttending, err := h.Queries.IsUserAttendingEvent(r.Context(), db.IsUserAttendingEventParams{
@@ -269,6 +277,8 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	log.Printf("Is user %d already attending event %d? %v", userID, eventID, isAttending)
+
 	if isAttending {
 		w.Write([]byte(`<button class="joined-btn" disabled>Already Joined</button>`))
 		return
@@ -280,7 +290,9 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 		EventID:    eventID,
 	}
 
-	_, err = h.Queries.JoinEvent(r.Context(), params)
+	log.Printf("Attempting to join event with params: %+v", params)
+
+	result, err := h.Queries.JoinEvent(r.Context(), params)
 	if err != nil {
 		log.Printf("JoinEvent error: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -288,6 +300,7 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
+	log.Printf("Successfully joined event. Result: %+v", result)
 	log.Printf("User %d joined event %d", userID, eventID)
 	w.Write([]byte(`<button class="joined-btn" disabled>Joined ✓</button>`))
 }
@@ -318,7 +331,13 @@ func (h *Handlers) getEventParticipantCount(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	fmt.Fprintf(w, "👥 %d", count)
+	if count == 0 {
+		fmt.Fprint(w, "No participants yet")
+	} else if count == 1 {
+		fmt.Fprint(w, "👥 1 participant")
+	} else {
+		fmt.Fprintf(w, "👥 %d participants", count)
+	}
 }
 
 

@@ -3,6 +3,7 @@ package handlers
 import (
 	"log"
 	"net/http"
+	"strings"
 
 	"github.com/raresNagy/movey/internal/auth"
 	"github.com/raresNagy/movey/internal/components"
@@ -126,15 +127,22 @@ func (h *Handlers) handleEventAPIRoutes(w http.ResponseWriter, r *http.Request) 
 	// Route based on the path
 	path := r.URL.Path
 	
+	log.Printf("Event API route: %s %s", r.Method, path)
+	
 	// Check if it's a participant count request
-	if len(path) > len("/api/events/") {
-		// Pattern: /api/events/{id}/participants/count
-		if r.Method == http.MethodGet && len(path) > 20 && path[len(path)-20:] == "/participants/count" {
+	// Pattern: /api/events/{id}/participants/count
+	if r.Method == http.MethodGet {
+		if strings.HasSuffix(path, "/participants/count") {
+			log.Printf("Routing to getEventParticipantCount")
 			h.getEventParticipantCount(w, r)
 			return
 		}
-		// Pattern: /api/events/{id}/join
-		if r.Method == http.MethodPost && len(path) > 5 && path[len(path)-5:] == "/join" {
+	}
+	
+	// Pattern: /api/events/{id}/join
+	if r.Method == http.MethodPost {
+		if strings.HasSuffix(path, "/join") {
+			log.Printf("Routing to handleJoinEventFromCard")
 			h.handleJoinEventFromCard(w, r)
 			return
 		}
@@ -142,6 +150,7 @@ func (h *Handlers) handleEventAPIRoutes(w http.ResponseWriter, r *http.Request) 
 	
 	// Default: get all events
 	if r.Method == http.MethodGet {
+		log.Printf("Routing to getEvents (default)")
 		h.getEvents(w, r)
 		return
 	}

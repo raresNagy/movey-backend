@@ -17,6 +17,7 @@ CREATE TABLE public.events (
   CONSTRAINT events_pkey PRIMARY KEY (id),
   CONSTRAINT events_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.users(id)
 );
+
 CREATE TABLE public.users (
   id bigint GENERATED ALWAYS AS IDENTITY NOT NULL UNIQUE,
   name character varying NOT NULL,

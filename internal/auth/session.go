@@ -24,9 +24,12 @@ func (s *Session) ValidateSession(r *http.Request) (int64, error) {
 	log.Printf("Validating session token: %s", st.Value)
 	session, err := s.Queries.GetSessionByToken(r.Context(), st.Value)
 	if err != nil {
-		log.Printf("No session with that token exists %v", err)
+		log.Printf("GetSessionByToken failed for token '%s': %v", st.Value, err)
+		// Let's also check if ANY sessions exist
 		return 0, err
 	}
+
+	log.Printf("Found session: ID=%d, UserID=%d, ExpiresAt=%v", session.ID, session.UserID, session.ExpiresAt)
 
 	if time.Now().After(session.ExpiresAt) {
 		log.Printf("Session expired")

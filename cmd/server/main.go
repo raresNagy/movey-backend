@@ -33,6 +33,23 @@ func main() {
 	// initialize the queries object (do not shadow the package name)
 	queries = db.New(pool)
 
+	// Test query to verify database is accessible
+	users, err := queries.GetUsers(ctx)
+	if err != nil {
+		log.Printf("Warning: Failed to query users: %v", err)
+	} else {
+		log.Printf("Database working - found %d users", len(users))
+	}
+
+	// Check if there are any sessions
+	var sessionCount int
+	err = pool.QueryRow(ctx, "SELECT COUNT(*) FROM sessions").Scan(&sessionCount)
+	if err != nil {
+		log.Printf("Warning: Failed to count sessions: %v", err)
+	} else {
+		log.Printf("Found %d sessions in database", sessionCount)
+	}
+
 	mux := http.NewServeMux()
 
 	// register handlers from internal package
