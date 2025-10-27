@@ -7,7 +7,9 @@ package db
 
 import (
 	"context"
+	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -21,9 +23,9 @@ RETURNING id, name, description, created_at, start_date, creator_id
 `
 
 type CreateEventParams struct {
-	Name        string      `json:"name"`
-	Description pgtype.Text `json:"description"`
-	StartDate   pgtype.Date `json:"start_date"`
+	Name        string             `json:"name"`
+	Description pgtype.Text        `json:"description"`
+	StartDate   pgtype.Timestamptz `json:"start_date"`
 }
 
 func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event, error) {
@@ -38,6 +40,27 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.CreatorID,
 	)
 	return i, err
+}
+
+const createSession = `-- name: CreateSession :execresult
+INSERT INTO sessions (
+  user_id,
+  token,
+  expires_at )
+VALUES (
+  $1, $2, $3
+)
+RETURNING id, token, user_id, created_at, expires_at
+`
+
+type CreateSessionParams struct {
+	UserID    int64     `json:"user_id"`
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (pgconn.CommandTag, error) {
+	return q.db.Exec(ctx, createSession, arg.UserID, arg.Token, arg.ExpiresAt)
 }
 
 const createUser = `-- name: CreateUser :one
@@ -131,13 +154,82 @@ func (q *Queries) GetPassword(ctx context.Context, email string) (string, error)
 	return password, err
 }
 
-const getUser = `-- name: GetUser :one
+const getSessionsForUser = `-- name: GetSessionsForUser :many
+SELECT id, token, user_id, created_at, expires_at FROM sessions
+WHERE user_id = $1
+ORDER BY created_at DESC
+`
+
+func (q *Queries) GetSessionsForUser(ctx context.Context, userID int64) ([]Session, error) {
+	rows, err := q.db.Query(ctx, getSessionsForUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Session
+	for rows.Next() {
+		var i Session
+		if err := rows.Scan(
+			&i.ID,
+			&i.Token,
+			&i.UserID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getUserById = `-- name: GetUserById :one
 SELECT id, name, email, password, created_at FROM users
 WHERE id = $1 LIMIT 1
 `
 
-func (q *Queries) GetUser(ctx context.Context, id int64) (User, error) {
-	row := q.db.QueryRow(ctx, getUser, id)
+func (q *Queries) GetUserById(ctx context.Context, id int64) (User, error) {
+	row := q.db.QueryRow(ctx, getUserById, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Password,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserByName = `-- name: GetUserByName :one
+SELECT id, name, email, password, created_at FROM users
+WHERE name = $1 LIMIT 1
+`
+
+func (q *Queries) GetUserByName(ctx context.Context, name string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByName, name)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.Password,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const getUserBySessionToken = `-- name: GetUserBySessionToken :one
+SELECT u.id, u.name, u.email, u.password, u.created_at FROM users u
+JOIN sessions s ON s.user_id = u.id
+WHERE s.token = $1
+`
+
+func (q *Queries) GetUserBySessionToken(ctx context.Context, token string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserBySessionToken, token)
 	var i User
 	err := row.Scan(
 		&i.ID,

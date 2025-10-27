@@ -12,8 +12,8 @@ CREATE TABLE public.events (
   name character varying NOT NULL,
   description text DEFAULT ''::text,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
-  start_date date,
-  creator_id bigint,
+  start_date timestamptz,
+  creator_id bigint REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT events_pkey PRIMARY KEY (id),
   CONSTRAINT events_creator_id_fkey FOREIGN KEY (creator_id) REFERENCES public.users(id)
 );
@@ -25,3 +25,11 @@ CREATE TABLE public.users (
   created_at timestamp without time zone DEFAULT now(),
   CONSTRAINT users_pkey PRIMARY KEY (id)
 );
+
+CREATE TABLE public.sessions (
+  id character varying NOT NULL UNIQUE,
+  token TEXT UNIQUE NOT NULL,
+  user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at TIMESTAMPTZ NOT NULL
+)

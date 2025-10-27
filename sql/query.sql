@@ -14,13 +14,38 @@ $1, $2, $3
 )
 RETURNING *;
 
--- name: GetUser :one
+-- name: GetUserById :one
 SELECT * FROM users
 WHERE id = $1 LIMIT 1;
+
+-- name: GetUserByName :one
+SELECT * FROM users
+WHERE name = $1 LIMIT 1;
 
 -- name: GetEvent :one
 SELECT * FROM events
 WHERE id = $1 LIMIT 1;
+
+-- name: CreateSession :execresult
+INSERT INTO sessions (
+  user_id,
+  token,
+  expires_at )
+VALUES (
+  $1, $2, $3
+)
+RETURNING *;
+
+-- name: GetSessionsForUser :many
+SELECT * FROM sessions
+WHERE user_id = $1
+ORDER BY created_at DESC;
+
+-- name: GetUserBySessionToken :one
+SELECT u.* FROM users u
+JOIN sessions s ON s.user_id = u.id
+WHERE s.token = $1;
+
 
 -- name: GetUsers :many
 SELECT * FROM users

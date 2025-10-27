@@ -5,6 +5,8 @@
 package db
 
 import (
+	"time"
+
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -13,7 +15,7 @@ type Event struct {
 	Name        string             `json:"name"`
 	Description pgtype.Text        `json:"description"`
 	CreatedAt   pgtype.Timestamptz `json:"created_at"`
-	StartDate   pgtype.Date        `json:"start_date"`
+	StartDate   pgtype.Timestamptz `json:"start_date"`
 	CreatorID   pgtype.Int8        `json:"creator_id"`
 }
 
@@ -22,6 +24,14 @@ type EventAtendee struct {
 	AntendeeID int64              `json:"antendee_id"`
 	EventID    int64              `json:"event_id"`
 	JoinedAt   pgtype.Timestamptz `json:"joined_at"`
+}
+
+type Session struct {
+	ID        string    `json:"id"`
+	Token     string    `json:"token"`
+	UserID    int64     `json:"user_id"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
 }
 
 type User struct {
