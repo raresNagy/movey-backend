@@ -2,8 +2,8 @@ package components
 
 import "github.com/raresNagy/movey/internal/data/db"
 
-templ Feed(events []db.Event) {
-@Base("Movey - feed") {
+templ Feed(events []db.Event, username string) {
+@Base("Movey - feed", username) {
 <div class="feed">
 	for _, e := range events {
 	@EventCard(e)

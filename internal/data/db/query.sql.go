@@ -12,6 +12,18 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countEventAttendees = `-- name: CountEventAttendees :one
+SELECT COUNT(*) FROM event_atendees
+WHERE event_id = $1
+`
+
+func (q *Queries) CountEventAttendees(ctx context.Context, eventID int64) (int64, error) {
+	row := q.db.QueryRow(ctx, countEventAttendees, eventID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createEvent = `-- name: CreateEvent :one
 INSERT INTO events (
   name, description, start_date
@@ -97,6 +109,16 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM sessions
+WHERE token = $1
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, token string) error {
+	_, err := q.db.Exec(ctx, deleteSession, token)
+	return err
 }
 
 const getEvent = `-- name: GetEvent :one
@@ -302,6 +324,25 @@ func (q *Queries) GetUsers(ctx context.Context) ([]User, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const isUserAttendingEvent = `-- name: IsUserAttendingEvent :one
+SELECT EXISTS(
+  SELECT 1 FROM event_atendees
+  WHERE antendee_id = $1 AND event_id = $2
+)
+`
+
+type IsUserAttendingEventParams struct {
+	AntendeeID int64 `json:"antendee_id"`
+	EventID    int64 `json:"event_id"`
+}
+
+func (q *Queries) IsUserAttendingEvent(ctx context.Context, arg IsUserAttendingEventParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isUserAttendingEvent, arg.AntendeeID, arg.EventID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const joinEvent = `-- name: JoinEvent :one

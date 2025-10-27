@@ -27,7 +27,7 @@ type EventAtendee struct {
 }
 
 type Session struct {
-	ID        string    `json:"id"`
+	ID        int64     `json:"id"`
 	Token     string    `json:"token"`
 	UserID    int64     `json:"user_id"`
 	CreatedAt time.Time `json:"created_at"`

@@ -27,7 +27,7 @@ CREATE TABLE public.users (
 );
 
 CREATE TABLE public.sessions (
-  id character varying NOT NULL UNIQUE,
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
   token TEXT UNIQUE NOT NULL,
   user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),

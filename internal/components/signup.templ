@@ -1,32 +1,37 @@
 package components
 
-templ Signup() {
-	@Base("Sign Up") {
-		<form action="/new-user">
+templ Signup(errorMsg string) {
+	@Base("Sign Up", "") {
+		<form action="/api/new-user" method="POST">
 			<h1>Sign up!</h1>
+			if errorMsg != "" {
+				<div class="error-message">
+					{ errorMsg }
+				</div>
+			}
 			<div class="entry">
 				<label for="username">
 					Username
 				</label>
-				<input type="text" id="username" name="username" autocomplete="off"/>
+				<input type="text" id="username" name="username" autocomplete="off" required minlength="3"/>
 			</div>
 			<div class="entry">
 				<label for="email">
 					E-mail
 				</label>
-				<input type="email" name="email" id="email"/>
+				<input type="email" name="email" id="email" required/>
 			</div>
 			<div class="entry">
 				<label for="password">
 					Password
 				</label>
-				<input type="password" name="password" id="password"/>
+				<input type="password" name="password" id="password" required minlength="8"/>
 			</div>
 			<div class="entry">
 				<label for="password-confirm">
 					...again
 				</label>
-				<input type="password" name="password-confirm" id="password-confirm"/>
+				<input type="password" name="password-confirm" id="password-confirm" required/>
 			</div>
 			<input class="confirm" type="submit" value="Confirm"/>
 		</form>

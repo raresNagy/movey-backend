@@ -2,11 +2,10 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
-	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/raresNagy/movey/internal/auth"
@@ -14,67 +13,7 @@ import (
 )
 
 func (h *Handlers) checkLogin(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var loginReq struct {
-		Email    string `json:"email"`
-		Password string `json:"password"`
-	}
-
-	if err := json.NewDecoder(r.Body).Decode(&loginReq); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		log.Printf("failed to decode /api/check-login request: %v", err)
-		return
-	}
-
-	user, err := h.Queries.GetUserByEmail(r.Context(), loginReq.Email)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusUnauthorized)
-		log.Printf("user with email %v does not exit in db", loginReq.Email)
-		return
-	}
-
-	match, err := auth.ComparePassword(user.Password, loginReq.Password)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		log.Printf("Error checking password")
-		return
-	}
-
-	if !match {
-		http.Error(w, "Wrong Password", http.StatusUnauthorized)
-		log.Println("Passwords don't match")
-		return
-	}
-
-	tokenUUID := uuid.NewString()
-
-	clientCookie := http.Cookie{
-		Name:     "session-token",
-		Value:    tokenUUID,
-		Expires:  time.Now().Add(time.Hour * 24 * 30), // expires after 30 days
-		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
-	}
-
-	dbCookie := db.CreateSessionParams{
-		UserID:    user.ID,
-		Token:     clientCookie.Value,
-		ExpiresAt: clientCookie.Expires,
-	}
-
-	_, err = h.Queries.CreateSession(r.Context(), dbCookie)
-	if err != nil {
-		log.Printf("Error inserting Session %v", err)
-		return
-	}
-
-	http.SetCookie(w, &clientCookie)
-
-	http.Redirect(w, r, "/feed", http.StatusSeeOther)
+	h.Session.LoginUser(w, r)
 }
 
 func (h *Handlers) getUsers(w http.ResponseWriter, r *http.Request) {
@@ -103,66 +42,84 @@ func (h *Handlers) handleNewUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var userReq struct {
-		Name     string `json:"name"`
-		Email    string `json:"email"`
-		Password string `json:"password"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&userReq); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		log.Printf("failed to decode /new-user request: %v", err)
-		return
-	}
-	log.Printf("New User has the following name: %v", userReq.Name)
-
-	if userReq.Name == "" || userReq.Email == "" || userReq.Password == "" {
-		http.Error(w, "name, email and password are required", http.StatusBadRequest)
+	// Parse form data
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/signup?error=Failed+to+parse+form", http.StatusSeeOther)
+		log.Printf("failed to parse form: %v", err)
 		return
 	}
 
-	_, err := h.Queries.GetUserByName(r.Context(), userReq.Name)
+	// Get form values
+	username := r.FormValue("username")
+	email := r.FormValue("email")
+	password := r.FormValue("password")
+	passwordConfirm := r.FormValue("password-confirm")
 
-	if err != nil && err != pgx.ErrNoRows {
-		http.Error(w, "Username already exists", http.StatusUnauthorized)
-		log.Printf("Failed to query for existing users %v", err)
+	// Validate required fields
+	if username == "" || email == "" || password == "" {
+		http.Redirect(w, r, "/signup?error=All+fields+are+required", http.StatusSeeOther)
 		return
 	}
 
-	hashedPassword, err := auth.HashPassword(userReq.Password)
+	// Password validation checks
+	if len(password) < 8 {
+		http.Redirect(w, r, "/signup?error=Password+must+be+at+least+8+characters+long", http.StatusSeeOther)
+		return
+	}
+
+	if password != passwordConfirm {
+		http.Redirect(w, r, "/signup?error=Passwords+do+not+match", http.StatusSeeOther)
+		return
+	}
+
+	// Check if username already exists
+	_, err := h.Queries.GetUserByName(r.Context(), username)
+	if err == nil {
+		http.Redirect(w, r, "/signup?error=Username+already+exists", http.StatusSeeOther)
+		return
+	} else if err != pgx.ErrNoRows {
+		http.Redirect(w, r, "/signup?error=Failed+to+check+username", http.StatusSeeOther)
+		log.Printf("Failed to query for existing users: %v", err)
+		return
+	}
+
+	// Check if email already exists
+	_, err = h.Queries.GetUserByEmail(r.Context(), email)
+	if err == nil {
+		http.Redirect(w, r, "/signup?error=Email+already+exists", http.StatusSeeOther)
+		return
+	} else if err != pgx.ErrNoRows {
+		http.Redirect(w, r, "/signup?error=Failed+to+check+email", http.StatusSeeOther)
+		log.Printf("Failed to query for existing email: %v", err)
+		return
+	}
+
+	// Hash password
+	hashedPassword, err := auth.HashPassword(password)
 	if err != nil {
-		http.Error(w, "failed to hash password", http.StatusInternalServerError)
+		http.Redirect(w, r, "/signup?error=Failed+to+process+password", http.StatusSeeOther)
 		log.Printf("HashPassword error: %v", err)
 		return
 	}
 
+	// Create user
 	params := db.CreateUserParams{
-		Name:     userReq.Name,
-		Email:    userReq.Email,
+		Name:     username,
+		Email:    email,
 		Password: hashedPassword,
 	}
 
 	user, err := h.Queries.CreateUser(r.Context(), params)
 	if err != nil {
-		http.Error(w, "failed to create user", http.StatusInternalServerError)
+		http.Redirect(w, r, "/signup?error=Failed+to+create+user", http.StatusSeeOther)
 		log.Printf("CreateUser error: %v", err)
 		return
 	}
 
-	response := struct {
-		ID    int64  `json:"id"`
-		Name  string `json:"name"`
-		Email string `json:"email"`
-	}{
-		ID:    user.ID,
-		Name:  user.Name,
-		Email: user.Email,
-	}
+	log.Printf("New user created: %s (ID: %d)", user.Name, user.ID)
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(response); err != nil {
-		log.Printf("failed to encode response for /new-user: %v", err)
-	}
+	// Redirect to login page after successful signup
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
 func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
@@ -171,41 +128,39 @@ func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var eventReq struct {
-		Name        string `json:"name"`
-		Description string `json:"description"`
-		StartDate   string `json:"start_date"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&eventReq); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		log.Printf("failed to decode /new-event request: %v", err)
+	// Parse form data
+	if err := r.ParseForm(); err != nil {
+		http.Redirect(w, r, "/create-event?error=Failed+to+parse+form", http.StatusSeeOther)
+		log.Printf("failed to parse form: %v", err)
 		return
 	}
 
-	if eventReq.Name == "" || eventReq.StartDate == "" {
-		http.Error(w, "name and start date are required", http.StatusBadRequest)
+	// Get form values
+	name := r.FormValue("name")
+	description := r.FormValue("description")
+	startDate := r.FormValue("start_date")
+
+	if name == "" || startDate == "" {
+		http.Redirect(w, r, "/create-event?error=Name+and+start+date+are+required", http.StatusSeeOther)
 		return
 	}
 
 	params := db.CreateEventParams{
-		Name:        eventReq.Name,
-		Description: pgtype.Text{String: eventReq.Description, Valid: eventReq.Description != ""},
-		// StartDate:   pgtype.Date{Time: parseDate(eventReq.StartDate), Valid: true},
+		Name:        name,
+		Description: pgtype.Text{String: description, Valid: description != ""},
+		// StartDate:   pgtype.Date{Time: parseDate(startDate), Valid: true},
 	}
 
 	event, err := h.Queries.CreateEvent(r.Context(), params)
 	if err != nil {
-		http.Error(w, "failed to create event", http.StatusInternalServerError)
+		http.Redirect(w, r, "/create-event?error=Failed+to+create+event", http.StatusSeeOther)
 		log.Printf("CreateEvent error: %v", err)
 		return
 	}
-	log.Printf("New event added with the following name: %v", eventReq.Name)
+	log.Printf("New event added: %s (ID: %d)", event.Name, event.ID)
 
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(event); err != nil {
-		log.Printf("failed to encode response for /new-event: %v", err)
-	}
+	// Redirect to feed after successful event creation
+	http.Redirect(w, r, "/feed", http.StatusSeeOther)
 }
 
 func (h *Handlers) getEvents(w http.ResponseWriter, r *http.Request) {
@@ -231,6 +186,14 @@ func (h *Handlers) getEvents(w http.ResponseWriter, r *http.Request) {
 func (h *Handlers) handleJoinEvent(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Validate session (keep for future use if needed)
+	_, err := h.Session.ValidateSession(r)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`<button class="joined-btn" disabled>Login Required</button>`))
 		return
 	}
 
@@ -269,12 +232,93 @@ func (h *Handlers) handleJoinEvent(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// parseDate parses a date string in YYYY-MM-DD format
-func parseDate(dateStr string) time.Time {
-	parsed, err := time.Parse("2006-01-02", dateStr)
-	if err != nil {
-		log.Printf("failed to parse date %s: %v", dateStr, err)
-		return time.Time{}
+func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
 	}
-	return parsed
+
+	// Get user ID from session
+	userID, err := h.Session.ValidateSession(r)
+	if err != nil {
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`<button class="joined-btn" disabled>Login Required</button>`))
+		return
+	}
+
+	// Extract event ID from URL path
+	eventIDStr := r.URL.Path[len("/api/events/"):]
+	if idx := len(eventIDStr) - len("/join"); idx > 0 {
+		eventIDStr = eventIDStr[:idx]
+	}
+	
+	var eventID int64
+	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
+		http.Error(w, "invalid event ID", http.StatusBadRequest)
+		return
+	}
+
+	// Check if user already joined
+	isAttending, err := h.Queries.IsUserAttendingEvent(r.Context(), db.IsUserAttendingEventParams{
+		AntendeeID: userID,
+		EventID:    eventID,
+	})
+	if err != nil {
+		log.Printf("Error checking attendance: %v", err)
+		http.Error(w, "failed to check attendance", http.StatusInternalServerError)
+		return
+	}
+
+	if isAttending {
+		w.Write([]byte(`<button class="joined-btn" disabled>Already Joined</button>`))
+		return
+	}
+
+	// Join the event
+	params := db.JoinEventParams{
+		AntendeeID: userID,
+		EventID:    eventID,
+	}
+
+	_, err = h.Queries.JoinEvent(r.Context(), params)
+	if err != nil {
+		log.Printf("JoinEvent error: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		w.Write([]byte(`<button class="join-btn">Join Failed</button>`))
+		return
+	}
+
+	log.Printf("User %d joined event %d", userID, eventID)
+	w.Write([]byte(`<button class="joined-btn" disabled>Joined ✓</button>`))
 }
+
+func (h *Handlers) getEventParticipantCount(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Extract event ID from URL path
+	eventIDStr := r.URL.Path[len("/api/events/"):]
+	if idx := len(eventIDStr) - len("/participants/count"); idx > 0 {
+		eventIDStr = eventIDStr[:idx]
+	}
+	
+	var eventID int64
+	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
+		http.Error(w, "invalid event ID", http.StatusBadRequest)
+		return
+	}
+
+	count, err := h.Queries.CountEventAttendees(r.Context(), eventID)
+	if err != nil {
+		log.Printf("Error counting attendees: %v", err)
+		http.Error(w, "failed to count attendees", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	fmt.Fprintf(w, "👥 %d", count)
+}
+
+

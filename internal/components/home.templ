@@ -1,7 +1,7 @@
 package components
 
-templ Home() {
-	@Base("Movey") {
+templ Home(username string) {
+	@Base("Movey", username) {
 		<div class="hero">Meet your new gym partners on Movey</div>
 		<a href="/signup"><button id="signup">Sign Up Now</button></a>
 	}

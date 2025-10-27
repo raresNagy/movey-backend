@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/raresNagy/movey/internal/data/db"
 	"github.com/raresNagy/movey/internal/handlers"
@@ -18,14 +18,20 @@ var queries *db.Queries
 func main() {
 	ctx := context.Background()
 
-	conn, err := pgx.Connect(ctx, os.Getenv("DATABASE_URL"))
+	pool, err := pgxpool.New(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatalf("failed to connect to database: %v", err)
 	}
-	defer conn.Close(ctx)
+	defer pool.Close()
+
+	// Test the connection
+	if err := pool.Ping(ctx); err != nil {
+		log.Fatalf("failed to ping database: %v", err)
+	}
+	log.Println("Database connection successful")
 
 	// initialize the queries object (do not shadow the package name)
-	queries = db.New(conn)
+	queries = db.New(pool)
 
 	mux := http.NewServeMux()
 

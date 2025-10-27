@@ -1,9 +1,14 @@
 package components
 
-templ Login() {
-	@Base("Sign Up") {
-		<form action="/new-user">
+templ Login(errorMsg string) {
+	@Base("Log In", "") {
+		<form action="/api/check-login" method="POST">
 			<h1>Log in!</h1>
+			if errorMsg != "" {
+				<div class="error-message">
+					{ errorMsg }
+				</div>
+			}
 			<div class="entry">
 				<label for="email">
 					E-mail

@@ -49,6 +49,10 @@ ORDER BY created_at DESC;
 SELECT * FROM sessions
 WHERE token = $1 LIMIT 1;
 
+-- name: DeleteSession :exec
+DELETE FROM sessions
+WHERE token = $1;
+
 -- name: GetUserBySessionToken :one
 SELECT u.* FROM users u
 JOIN sessions s ON s.user_id = u.id
@@ -70,3 +74,13 @@ INSERT INTO event_atendees (
 $1, $2
 )
 RETURNING *;
+
+-- name: CountEventAttendees :one
+SELECT COUNT(*) FROM event_atendees
+WHERE event_id = $1;
+
+-- name: IsUserAttendingEvent :one
+SELECT EXISTS(
+  SELECT 1 FROM event_atendees
+  WHERE antendee_id = $1 AND event_id = $2
+);

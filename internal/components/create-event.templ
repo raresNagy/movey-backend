@@ -1,0 +1,33 @@
+package components
+
+templ CreateEvent(errorMsg string, username string) {
+	@Base("Create Event", username) {
+		<form action="/api/new-event" method="POST">
+			<h1>Create New Event</h1>
+			if errorMsg != "" {
+				<div class="error-message">
+					{ errorMsg }
+				</div>
+			}
+			<div class="entry">
+				<label for="name">
+					Event Name
+				</label>
+				<input type="text" id="name" name="name" autocomplete="off" required minlength="3"/>
+			</div>
+			<div class="entry">
+				<label for="description">
+					Description
+				</label>
+				<textarea name="description" id="description" rows="5" required></textarea>
+			</div>
+			<div class="entry">
+				<label for="start_date">
+					Start Date
+				</label>
+				<input type="date" name="start_date" id="start_date" required/>
+			</div>
+			<input class="confirm" type="submit" value="Create Event"/>
+		</form>
+	}
+}
