@@ -26,9 +26,9 @@ func (q *Queries) CountEventAttendees(ctx context.Context, eventID int64) (int64
 
 const createEvent = `-- name: CreateEvent :one
 INSERT INTO events (
-  name, description, start_date
+  name, description, start_date, creator_id
 ) VALUES (
-$1, $2, $3
+$1, $2, $3, $4
 )
 RETURNING id, name, description, created_at, start_date, creator_id
 `
@@ -37,10 +37,16 @@ type CreateEventParams struct {
 	Name        string             `json:"name"`
 	Description pgtype.Text        `json:"description"`
 	StartDate   pgtype.Timestamptz `json:"start_date"`
+	CreatorID   pgtype.Int8        `json:"creator_id"`
 }
 
 func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event, error) {
-	row := q.db.QueryRow(ctx, createEvent, arg.Name, arg.Description, arg.StartDate)
+	row := q.db.QueryRow(ctx, createEvent,
+		arg.Name,
+		arg.Description,
+		arg.StartDate,
+		arg.CreatorID,
+	)
 	var i Event
 	err := row.Scan(
 		&i.ID,
@@ -140,9 +146,22 @@ func (q *Queries) GetEvent(ctx context.Context, id int64) (Event, error) {
 	return i, err
 }
 
+const getEventCreator = `-- name: GetEventCreator :one
+SELECT u.name FROM users u
+JOIN events e ON e.creator_id = u.id
+WHERE e.id = $1
+`
+
+func (q *Queries) GetEventCreator(ctx context.Context, id int64) (string, error) {
+	row := q.db.QueryRow(ctx, getEventCreator, id)
+	var name string
+	err := row.Scan(&name)
+	return name, err
+}
+
 const getEvents = `-- name: GetEvents :many
 SELECT id, name, description, created_at, start_date, creator_id FROM events
-ORDER BY start_date
+ORDER BY created_at DESC
 `
 
 func (q *Queries) GetEvents(ctx context.Context) ([]Event, error) {

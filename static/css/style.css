@@ -158,7 +158,6 @@ label {
 
 .feed {
   display: block;
-  padding-top: 2rem;
 }
 
 .card {
@@ -200,6 +199,13 @@ label {
 
 .title {
   font-size: 1.5rem;
+}
+
+.author {
+  font-size: 0.9rem;
+  font-style: italic;
+  color: rgba(0, 0, 0, 0.7);
+  padding: 2px 8px;
 }
 
 .participant-count {

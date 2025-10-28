@@ -8,9 +8,9 @@ RETURNING *;
 
 -- name: CreateEvent :one
 INSERT INTO events (
-  name, description, start_date
+  name, description, start_date, creator_id
 ) VALUES (
-$1, $2, $3
+$1, $2, $3, $4
 )
 RETURNING *;
 
@@ -65,7 +65,7 @@ ORDER BY id;
 
 -- name: GetEvents :many
 SELECT * FROM events
-ORDER BY start_date;
+ORDER BY created_at DESC;
 
 -- name: JoinEvent :one
 INSERT INTO event_atendees (
@@ -84,3 +84,8 @@ SELECT EXISTS(
   SELECT 1 FROM event_atendees
   WHERE antendee_id = $1 AND event_id = $2
 );
+
+-- name: GetEventCreator :one
+SELECT u.name FROM users u
+JOIN events e ON e.creator_id = u.id
+WHERE e.id = $1;

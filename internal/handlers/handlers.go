@@ -137,6 +137,14 @@ func (h *Handlers) handleEventAPIRoutes(w http.ResponseWriter, r *http.Request) 
 			h.getEventParticipantCount(w, r)
 			return
 		}
+		
+		// Check if it's a creator request
+		// Pattern: /api/events/{id}/creator
+		if strings.HasSuffix(path, "/creator") {
+			log.Printf("Routing to getEventCreator")
+			h.getEventCreator(w, r)
+			return
+		}
 	}
 	
 	// Pattern: /api/events/{id}/join

@@ -4,29 +4,40 @@ import "github.com/raresNagy/movey/internal/data/db"
 import "fmt"
 
 templ EventCard(event db.Event) {
-<div class="card" data-event-id={ fmt.Sprintf("%d", event.ID) }>
-	<div class="title-bar">
-		<span class="title">{ event.Name } </span>
-		<span class="participant-count" 
-			hx-get={ fmt.Sprintf("/api/events/%d/participants/count", event.ID) }
-			hx-trigger="load, participantUpdate from:body"
-			hx-swap="innerHTML">
-			Loading...
-		</span>
+	<div class="card" data-event-id={ fmt.Sprintf("%d", event.ID) }>
+		<div class="title-bar">
+			<span class="title">{ event.Name } </span>
+			<span 
+				class="author" 
+				hx-get={ fmt.Sprintf("/api/events/%d/creator", event.ID) }
+				hx-trigger="load"
+				hx-swap="innerHTML"
+			>
+				Loading author...
+			</span>
+			<span
+				class="participant-count"
+				hx-get={ fmt.Sprintf("/api/events/%d/participants/count", event.ID) }
+				hx-trigger="load, participantUpdate from:body"
+				hx-swap="innerHTML"
+			>
+				Loading...
+			</span>
+		</div>
+		<div class="content">
+			{ event.Description.String }
+		</div>
+		<div class="card-actions">
+			<button
+				class="join-btn"
+				hx-post={ fmt.Sprintf("/api/events/%d/join", event.ID) }
+				hx-trigger="click"
+				hx-swap="outerHTML"
+				hx-on::after-request="htmx.trigger('body', 'participantUpdate')"
+			>
+				Join Event
+			</button>
+			<button class="toggle-btn" onclick="toggleCard(this)">Read more...</button>
+		</div>
 	</div>
-	<div class="content">
-		{ event.Description.String }
-	</div>
-	<div class="card-actions">
-		<button class="join-btn" 
-			hx-post={ fmt.Sprintf("/api/events/%d/join", event.ID) }
-			hx-trigger="click"
-			hx-swap="outerHTML"
-			hx-on::after-request="htmx.trigger('body', 'participantUpdate')">
-			Join Event
-		</button>
-		<button class="toggle-btn" onclick="toggleCard(this)">Read more...</button>
-	</div>
-</div>
 }
-

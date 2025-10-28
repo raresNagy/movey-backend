@@ -128,6 +128,13 @@ func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get user ID from session (event creator)
+	userID, err := h.Session.ValidateSession(r)
+	if err != nil {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+
 	// Parse form data
 	if err := r.ParseForm(); err != nil {
 		http.Redirect(w, r, "/create-event?error=Failed+to+parse+form", http.StatusSeeOther)
@@ -145,19 +152,35 @@ func (h *Handlers) handleNewEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	params := db.CreateEventParams{
+	// Create event with creator_id
+	paramsEvent := db.CreateEventParams{
 		Name:        name,
 		Description: pgtype.Text{String: description, Valid: description != ""},
+		CreatorID:   pgtype.Int8{Int64: userID, Valid: true},
 		// StartDate:   pgtype.Date{Time: parseDate(startDate), Valid: true},
 	}
 
-	event, err := h.Queries.CreateEvent(r.Context(), params)
+	event, err := h.Queries.CreateEvent(r.Context(), paramsEvent)
 	if err != nil {
 		http.Redirect(w, r, "/create-event?error=Failed+to+create+event", http.StatusSeeOther)
 		log.Printf("CreateEvent error: %v", err)
 		return
 	}
-	log.Printf("New event added: %s (ID: %d)", event.Name, event.ID)
+	log.Printf("New event created by user %d: %s (ID: %d)", userID, event.Name, event.ID)
+
+	// Automatically join the creator to their own event
+	joinParams := db.JoinEventParams{
+		AntendeeID: userID,
+		EventID:    event.ID,
+	}
+
+	_, err = h.Queries.JoinEvent(r.Context(), joinParams)
+	if err != nil {
+		log.Printf("Failed to auto-join creator to event: %v", err)
+		// Don't fail the whole operation, just log the error
+	} else {
+		log.Printf("Creator (user %d) automatically joined event %d", userID, event.ID)
+	}
 
 	// Redirect to feed after successful event creation
 	http.Redirect(w, r, "/feed", http.StatusSeeOther)
@@ -255,9 +278,9 @@ func (h *Handlers) handleJoinEventFromCard(w http.ResponseWriter, r *http.Reques
 	if idx := len(eventIDStr) - len("/join"); idx > 0 {
 		eventIDStr = eventIDStr[:idx]
 	}
-	
+
 	log.Printf("Extracted event ID string: '%s'", eventIDStr)
-	
+
 	var eventID int64
 	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
 		log.Printf("Failed to parse event ID: %v", err)
@@ -316,7 +339,7 @@ func (h *Handlers) getEventParticipantCount(w http.ResponseWriter, r *http.Reque
 	if idx := len(eventIDStr) - len("/participants/count"); idx > 0 {
 		eventIDStr = eventIDStr[:idx]
 	}
-	
+
 	var eventID int64
 	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
 		http.Error(w, "invalid event ID", http.StatusBadRequest)
@@ -331,13 +354,41 @@ func (h *Handlers) getEventParticipantCount(w http.ResponseWriter, r *http.Reque
 	}
 
 	w.Header().Set("Content-Type", "text/html")
-	if count == 0 {
+	switch count {
+	case 0:
 		fmt.Fprint(w, "No participants yet")
-	} else if count == 1 {
+	case 1:
 		fmt.Fprint(w, "👥 1 participant")
-	} else {
+	default:
 		fmt.Fprintf(w, "👥 %d participants", count)
 	}
 }
 
+func (h *Handlers) getEventCreator(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 
+	// Extract event ID from URL path
+	eventIDStr := r.URL.Path[len("/api/events/"):]
+	if idx := len(eventIDStr) - len("/creator"); idx > 0 {
+		eventIDStr = eventIDStr[:idx]
+	}
+
+	var eventID int64
+	if _, err := fmt.Sscanf(eventIDStr, "%d", &eventID); err != nil {
+		http.Error(w, "invalid event ID", http.StatusBadRequest)
+		return
+	}
+
+	creator, err := h.Queries.GetEventCreator(r.Context(), eventID)
+	if err != nil {
+		log.Printf("Error getting event creator: %v", err)
+		http.Error(w, "failed to get event creator", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html")
+	fmt.Fprintf(w, "by %s", creator)
+}
