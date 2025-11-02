@@ -39,3 +39,4 @@ tmp/
 # Editor/IDE
 # .idea/
 .vscode/
+docs/.DS_Store
